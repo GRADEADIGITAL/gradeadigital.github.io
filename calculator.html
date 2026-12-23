@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="en-IN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Calculator — GRADE A DIGITAL</title>
+<link rel="icon" href="logo.svg">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{min-height:100dvh;background:#070c18;color:#e8eef6;font:16px system-ui,sans-serif;display:flex;flex-direction:column;align-items:center}
+header{width:100%;display:flex;gap:12px;padding:14px 16px;border-bottom:1px solid #ffb3472e}
+a{color:#ffb347;text-decoration:none}header b{color:#fff}header i{color:#ffb347;font-style:normal}
+main{width:min(100%,360px);margin:auto;padding:14px}
+#screen{background:#101828;border:1px solid #ffb3472e;border-radius:16px;padding:16px;text-align:right;margin-bottom:12px;overflow-wrap:anywhere}
+#exp{min-height:24px;color:#8b9bb4}#res{font-size:40px;font-weight:700;min-height:50px}
+#keys{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+button{height:62px;border:0;border-radius:14px;background:#18223a;color:#fff;font-size:22px;cursor:pointer}
+button:active{transform:scale(.95)}button.op{color:#ffb347}
+button.eq{background:linear-gradient(135deg,#ffb347,#5b7cff);color:#070c18;font-weight:800}
+.bar{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:8px}.bar button{height:42px;font-size:15px}
+#hist{list-style:none;margin-top:12px}#hist li{display:flex;gap:8px;margin-bottom:6px}
+#hist button{height:auto;min-height:42px;font-size:15px;padding:8px 12px;overflow-wrap:anywhere}#hist li button:first-child{flex:1;text-align:right}
+.tl{display:flex;flex-wrap:wrap;gap:4px 14px;width:100%}.tl a{color:#ffb347;text-decoration:none;font-size:13px}
+header{flex-wrap:wrap}
+</style>
+</head>
+<body>
+<header><a href="index.html">← Back</a><b>GRADE <i>A</i> DIGITAL</b><div class="tl"><a href="photostudio.html" target="_blank" rel="noopener">Photo Studio</a><a href="pdfmaker.html" target="_blank" rel="noopener">PDF Maker</a><a href="links.html" target="_blank" rel="noopener">Links</a></div></header>
+<main>
+  <div id="screen" aria-live="polite"><div id="exp"></div><div id="res">0</div></div>
+  <div class="bar"><button id="copy">📋 Copy</button><button id="mp">M+</button><button id="mr">MR</button><button id="mc">MC</button></div>
+  <div id="keys"></div>
+  <ul id="hist"></ul>
+  <button id="clear" class="op" style="width:100%;height:40px;font-size:14px" hidden>Clear history</button>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+let exp='',done=false;
+function calc(s){
+  const t=s.replace(/×/g,'*').replace(/÷/g,'/').replace(/−/g,'-').match(/\d*\.?\d+\.?|[-+*/%]/g)||[];
+  let i=0;
+  const num=()=>{if(t[i]==='-'){i++;return-num()}return parseFloat(t[i++])};
+  const term=()=>{let v=num(),pc=false;
+    for(;;){
+      if(t[i]==='%'){i++;v/=100;pc=true}
+      else if(t[i]==='*'||t[i]==='/'){const o=t[i++];let n=num();if(t[i]==='%'){i++;n/=100}v=o==='*'?v*n:v/n;pc=false}
+      else return{v,pc};
+    }};
+  let v=term().v;
+  while(t[i]==='+'||t[i]==='-'){const o=t[i++],r=term(),n=r.pc?v*r.v:r.v;v=o==='+'?v+n:v-n}
+  return v;
+}
+const fmt=v=>isFinite(v)?(+v.toPrecision(12)||0).toLocaleString('en-US',{useGrouping:false,maximumFractionDigits:20}):'Error';
+function press(k){
+  const ops='+−×÷';
+  if(k==='C'){exp='';done=false}
+  else if(k==='⌫'){exp=exp.slice(0,-1);done=false}
+  else if(k==='='){
+    exp=exp.replace(/[+−×÷.]+$/,'');if(!exp)return;const r=fmt(calc(exp));
+    if(r!=='Error'&&/[+−×÷%]/.test(exp.slice(1))){hist=[[exp,r],...hist].slice(0,20);save();list()}
+    $('exp').textContent=exp+' =';$('res').textContent=r;exp=r==='Error'?'':r;done=true;return;
+  }else{
+    if(done&&!ops.includes(k)&&k!=='%')exp='';done=false;
+    const last=exp.slice(-1);
+    if(ops.includes(k)){
+      // − is allowed after × ÷ for negative numbers
+      if(!(k==='−'&&(last==='×'||last==='÷')))exp=exp.replace(/[+−×÷]+$/,'');
+      if(!exp&&k!=='−')k='';
+    }
+    if(/^\d/.test(k)){ // no 007
+      if(/(^|[+×÷−])0$/.test(exp))exp=exp.slice(0,-1);
+      if(k==='00'&&/(^|[+×÷−])$/.test(exp))k='0';
+    }
+    if(k==='%'&&!/[\d.]$/.test(exp))return;
+    if(k==='.'&&/\.\d*$/.test(exp))return;
+    if(/%$/.test(exp)&&/[\d.]/.test(k))return;
+    if(k==='.'&&!/\d$/.test(exp))exp+='0';
+    exp+=k;
+  }
+  $('exp').textContent=exp;
+  const v=calc(exp.replace(/[+−×÷]+$/,''));
+  $('res').textContent=exp?(isNaN(v)?'':fmt(v)):'0';
+}
+// history and memory stay in this browser
+const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}};
+let hist=load('calcHist',[]),mem=load('calcMem',0);
+const save=()=>{try{localStorage.setItem('calcHist',JSON.stringify(hist));localStorage.setItem('calcMem',JSON.stringify(mem))}catch(e){}};
+async function copy(text,btn){
+  const old=btn.textContent;
+  try{await navigator.clipboard.writeText(text);btn.textContent='✔ Copied'}catch(e){btn.textContent='Copy failed'}
+  setTimeout(()=>btn.textContent=old,1200);
+}
+// put a saved number into the current sum
+function use(v){
+  if(done){exp='';done=false}
+  exp=exp.replace(/(^|[+×÷−])[\d.]+%?$/,'$1')+v.replace('-','−');
+  $('exp').textContent=exp;$('res').textContent=fmt(calc(exp));
+}
+function list(){
+  $('hist').replaceChildren(...hist.map(([e,r])=>{
+    const li=document.createElement('li'),a=document.createElement('button'),c=document.createElement('button');
+    a.textContent=e+' = '+r;a.onclick=()=>use(r);c.textContent='📋';c.onclick=()=>copy(r,c);li.append(a,c);return li;
+  }));
+  $('clear').hidden=!hist.length;
+}
+const shown=()=>$('res').textContent,memLabel=()=>$('mr').textContent=mem?'MR •':'MR';
+$('copy').onclick=()=>copy(shown(),$('copy'));
+$('mp').onclick=()=>{if(exp&&!done)press('=');const v=+shown();if(isFinite(v)){mem=+(mem+v).toPrecision(12);done=true;save();memLabel()}};
+$('mr').onclick=()=>{if(mem)use(fmt(mem))};
+$('mc').onclick=()=>{mem=0;save();memLabel()};
+$('clear').onclick=()=>{hist=[];save();list()};
+list();memLabel();
+for(const k of['C','⌫','%','÷','7','8','9','×','4','5','6','−','1','2','3','+','00','0','.','=']){
+  const b=document.createElement('button');b.textContent=k;b.onclick=()=>press(k);
+  b.className=k==='='?'eq':'C⌫%÷×−+'.includes(k)?'op':'';$('keys').append(b);
+}
+addEventListener('keydown',e=>{
+  if(e.ctrlKey||e.metaKey||e.altKey)return; // keep browser shortcuts
+  const k={'*':'×','/':'÷','-':'−',Enter:'=',Backspace:'⌫',Escape:'C'}[e.key]||e.key;
+  if(/^([0-9.+%=]|[×÷−⌫C])$/.test(k)){e.preventDefault();press(k)}
+});
+</script>
+<script src="config.js"></script>
+<script src="site.js"></script>
+</body>
+</html>
