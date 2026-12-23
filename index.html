@@ -186,6 +186,9 @@
     .foot-grid>div:first-child{grid-column:1/-1;}
   }
   .copy{text-align:center;}
+  .tools{grid-template-columns:repeat(3,1fr);}
+  .tool.calc{background:linear-gradient(150deg,rgba(61,220,151,.16),var(--panel) 60%);}
+  @media(max-width:1024px){.tools{grid-template-columns:1fr;}}
 </style>
 </head>
 <body>
@@ -250,6 +253,7 @@
     <div class="tools">
       <article class="tool photo"><h3>Photo Studio</h3><p>Passport photos, resize, background change.</p><a class="btn btn-wa" href="photostudio.html">Open</a></article>
       <article class="tool pdf"><h3>PDF Maker</h3><p>Join files into one PDF.</p><a class="btn btn-ghost" href="pdfmaker.html">Open</a></article>
+      <article class="tool calc"><h3>Calculator</h3><p>Quick sums with history and memory.</p><a class="btn btn-ghost" href="calculator.html">Open</a></article>
     </div>
     <p class="note">Your files stay on your device.</p>
   </div>
