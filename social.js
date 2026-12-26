@@ -2,10 +2,7 @@
 // Example:  "https://www.facebook.com/yourpage",
 const MY_SOCIAL = [
   "https://youtube.com/@IamAmalDas",   // YouTube
-  "https://facebook.com/iamamaldas",   // Facebook
-  "",                                  // Instagram
-  "",                                  // X
-  "https://ajkernews.in",              // Website
+  "https://iamamaldas.github.io/",  // Website
 ];
 
 (function () {
