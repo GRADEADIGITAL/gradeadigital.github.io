@@ -597,6 +597,28 @@ $('edge').onchange=()=>{
 // save
 function down(blob,name){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)}
 const blobOf=(c,t,q)=>new Promise(r=>c.toBlob(r,t,q));
+// increase a JPG/PNG to the target size with filler data (the picture stays the same)
+async function grow(blob,size){
+  const a=new Uint8Array(await blob.arrayBuffer()),jpg=blob.type==='image/jpeg';
+  let gap=size-a.length;
+  if(gap<(jpg?4:12))return blob;
+  const parts=[];
+  if(jpg){ // comment segments, placed after the start marker
+    while(gap>=4){
+      let n=Math.min(gap,65537);
+      if(gap-n>0&&gap-n<4)n-=4;
+      const c=new Uint8Array(n);c.set([255,254,(n-2)>>8,(n-2)&255]);parts.push(c);gap-=n;
+    }
+    return new Blob([a.subarray(0,2),...parts,a.subarray(2)],{type:blob.type});
+  }
+  // PNG: one private chunk, placed before the end chunk
+  const c=new Uint8Array(gap),v=new DataView(c.buffer);
+  v.setUint32(0,gap-12);c.set([112,97,68,100],4); // "paDd"
+  let r=-1;
+  for(let i=4;i<gap-4;i++){r^=c[i];for(let k=0;k<8;k++)r=r>>>1^(r&1?0xEDB88320:0)}
+  v.setUint32(gap-4,~r>>>0);
+  return new Blob([a.subarray(0,a.length-12),c,a.subarray(a.length-12)],{type:blob.type});
+}
 $('save').onclick=async()=>{
   if(!layers.length)return;
   draw(false);
@@ -622,6 +644,7 @@ $('save').onclick=async()=>{
     else{const n=document.createElement('canvas');n.width=c.width*.9;n.height=c.height*.9;n.getContext('2d').drawImage(c,0,0,n.width,n.height);c=n}
     blob=await blobOf(c,type,q);
   }
+  if(max)blob=await grow(blob,max);
   down(blob,'grade-a-digital.'+f.toLowerCase());
 };
 setBg('');draw();
