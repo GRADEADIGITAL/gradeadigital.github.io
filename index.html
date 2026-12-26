@@ -16,6 +16,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..800&family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"ProfessionalService","name":"GRADE A DIGITAL","description":"Online form fill-up, compliance and digital document assistance.","address":{"@type":"PostalAddress","addressLocality":"Kolkata","addressRegion":"West Bengal","addressCountry":"IN"},"areaServed":"IN"}</script>
 <style>
   *{margin:0;padding:0;box-sizing:border-box;}
@@ -186,6 +187,11 @@
     .foot-grid>div:first-child{grid-column:1/-1;}
   }
   .copy{text-align:center;}
+  .social{display:flex;justify-content:center;flex-wrap:wrap;gap:14px;margin-top:34px;}
+  .social:empty{display:none;}
+  .social a{width:46px;height:46px;border-radius:14px;display:grid;place-items:center;font-size:1.25rem;color:var(--c);background:rgba(255,255,255,.05);border:1px solid var(--line);transition:transform .2s,box-shadow .2s,border-color .2s;}
+  .social a:hover,.social a:focus-visible{transform:translateY(-3px);border-color:var(--c);box-shadow:0 0 18px var(--c);}
+  .social:not(:empty)+.copy{margin-top:20px;}
   .tools{grid-template-columns:repeat(3,1fr);}
   .tool.calc{background:linear-gradient(150deg,rgba(61,220,151,.16),var(--panel) 60%);}
   @media(max-width:1024px){.tools{grid-template-columns:1fr;}}
@@ -304,6 +310,7 @@
       <div><h3>Free tools</h3><a href="photostudio.html">Photo Studio</a><a href="pdfmaker.html">PDF Maker</a><a href="calculator.html">Calculator</a></div>
       <div><h3>Important links</h3><div id="footLinks"></div><a href="links.html" style="color:var(--amber)">All important links →</a></div>
     </div>
+    <div class="social" id="social"></div>
     <p class="copy">© <span id="year">2026</span> GRADE A DIGITAL. All rights reserved.</p>
     <script>document.getElementById("year").textContent = new Date().getFullYear();</script>
   </div>
@@ -316,6 +323,7 @@
 <script src="links.js"></script>
 <script src="notice.js"></script>
 <script src="site.js"></script>
+<script src="social.js"></script>
 <script>
 (function () {
   const esc = s => s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
