@@ -50,7 +50,7 @@ header{flex-wrap:wrap}
   <button id="print">🖨 Print</button>
 <div class="tl"><a href="pdfmaker.html" target="_blank" rel="noopener">PDF Maker</a><a href="calculator.html" target="_blank" rel="noopener">Calculator</a><a href="links.html" target="_blank" rel="noopener">Links</a></div></header>
 <main style="position:relative;overflow:hidden"><canvas id="cv" width="2480" height="3508"></canvas><div id="zb"><button id="zout">−</button><button id="zfit">Fit</button><button id="zin">＋</button></div></main>
-<nav id="ratios" hidden><select id="ct" aria-label="Crop"><option value="image">Image</option><option value="canvas">Canvas</option></select><button data-r="0">Free</button><button data-r="1">1:1</button><button data-r="0.7778">Passport</button><button data-r="0.75">3:4</button><button data-r="1.3333">4:3</button><button data-r="1.5">6:4</button><button data-r="0.5625">9:16</button><button data-r="3">Sign</button></nav>
+<nav id="ratios" hidden><select id="ct" aria-label="Crop"><option value="image">Image</option><option value="canvas">Canvas</option></select><button id="scan">⛶ Scan</button><button data-r="0">Free</button><button data-r="1">1:1</button><button data-r="0.7778">Passport</button><button data-r="0.75">3:4</button><button data-r="1.3333">4:3</button><button data-r="1.5">6:4</button><button data-r="0.5625">9:16</button><button data-r="3">Sign</button></nav>
 <nav id="brushbar" hidden><input type="range" id="bs" min="5" max="80" value="20" aria-label="Brush size"></nav>
 <nav id="opt" hidden><select id="bgt" aria-label="BG on"><option value="image">Image BG</option><option value="canvas">Canvas BG</option></select><button data-bg="">▦ Transparent</button><button class="sw" data-bg="#ffffff" style="background:#ffffff" aria-label="#ffffff"></button><button class="sw" data-bg="#d9ecff" style="background:#d9ecff" aria-label="#d9ecff"></button><button class="sw" data-bg="#1d6fd6" style="background:#1d6fd6" aria-label="#1d6fd6"></button><button class="sw" data-bg="#c62828" style="background:#c62828" aria-label="#c62828"></button><button class="sw" data-bg="#e6e6e6" style="background:#e6e6e6" aria-label="#e6e6e6"></button><button class="sw" data-bg="#000000" style="background:#000000" aria-label="#000000"></button><input type="color" id="color" aria-label="Custom colour">Edge<input type="range" id="edge" min="-100" max="100" value="0"></nav>
 <nav id="adj" hidden>☀<input type="range" id="light" data-k="b" min="50" max="160" value="100">◐<input type="range" id="con" data-k="c" min="50" max="160" value="100">🎨<input type="range" id="sat" data-k="t" min="0" max="200" value="100"></nav>
@@ -147,7 +147,7 @@ function draw(ui=true){
     ctx.fillStyle='#fff';ctx.fillRect(x+cut-unit(),y,2*unit(),h);return}
   if(!ui)return;
   const u=unit();ctx.save();ctx.strokeStyle='#ff8c00';ctx.fillStyle='#ff8c00';ctx.lineWidth=2*u;
-  if(cropping){if(box){const{x,y,w,h}=box;ctx.strokeRect(x,y,w,h);
+  if(cropping){if(quad)scanDraw(u);else if(box){const{x,y,w,h}=box;ctx.strokeRect(x,y,w,h);
     for(const[a,b]of[[x,y],[x+w,y],[x,y+h],[x+w,y+h]]){ctx.beginPath();ctx.arc(a,b,9*u,0,7);ctx.fill()}}}
   else if(tool){if(cur&&tool!=='lasso'){ctx.beginPath();ctx.arc(cur.x,cur.y,+$("bs").value*u,0,7);ctx.stroke()}}
   else if(sel){
@@ -226,6 +226,7 @@ cv.onpointerdown=e=>{
   before=history[history.length-1];
   if(!layers.length){pts.clear();return $('file').click()}
   if(cropping){
+    if(quad){act=scanDown(p);return}
     const b=box,near=(x,y)=>Math.hypot(p.x-x,p.y-y)<28*unit();let a=p;
     if(b)for(const[x,y,ox,oy]of[[0,0,1,1],[1,0,0,1],[0,1,1,0],[1,1,0,0]])
       if(near(b.x+x*b.w,b.y+y*b.h)){act={type:'crop',p:{x:b.x+ox*b.w,y:b.y+oy*b.h}};return}
@@ -259,6 +260,7 @@ cv.onpointermove=e=>{
     act.pts.forEach(q=>ctx.lineTo(q.x,q.y));ctx.stroke();ctx.restore();return;
   }
   if(act.type==='brush'){brush(p)}
+  else if(act.type==='scan')scanMove(p);
   else if(act.type==='cmove'){
     box.x=Math.max(0,Math.min(cv.width-box.w,p.x-act.dx));box.y=Math.max(0,Math.min(cv.height-box.h,p.y-act.dy));
   }
@@ -324,14 +326,85 @@ function setTool(t){
 }
 document.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>setTool(b.dataset.t));
 document.querySelectorAll('[data-r]').forEach(b=>b.onclick=()=>{
-  ratio=+b.dataset.r;
+  ratio=+b.dataset.r;quad=null;$('scan').className='';
   document.querySelectorAll('[data-r]').forEach(o=>o.className=o===b?'on':'');
   if(ratio){const w=Math.min(cv.width,cv.height*ratio)*.9,h=w/ratio;box={x:(cv.width-w)/2,y:(cv.height-h)/2,w,h}}else box=null;
   draw();
 });
-function endCrop(){cropping=false;box=null;ratio=0;$('ratios').hidden=true;document.querySelectorAll('[data-r]').forEach(b=>b.className='');}
+// Scanner crop: 4 free corners + 4 side handles. Corner order: TL, TR, BR, BL.
+let quad=null;
+const qmid=(a,b)=>({x:(a.x+b.x)/2,y:(a.y+b.y)/2});
+const convex=q=>q.every((a,i)=>{const b=q[(i+1)%4],c=q[(i+2)%4];return (b.x-a.x)*(c.y-b.y)-(b.y-a.y)*(c.x-b.x)>0});
+function scanStart(){
+  if(!photo())return;
+  $('ct').value='image';cropStart();
+  const{x,y,w,h}=box,dx=w*.05,dy=h*.05;
+  quad=[{x:x+dx,y:y+dy},{x:x+w-dx,y:y+dy},{x:x+w-dx,y:y+h-dy},{x:x+dx,y:y+h-dy}];
+  box=null;ratio=0;
+  document.querySelectorAll('[data-r]').forEach(b=>b.className='');$('scan').className='on';draw();
+}
+function scanDown(p){
+  const u=unit(),dist=a=>Math.hypot(p.x-a.x,p.y-a.y);
+  const hits=[];
+  quad.forEach((a,i)=>{
+    hits.push({d:dist(a),ids:[i]});
+    hits.push({d:dist(qmid(a,quad[(i+1)%4])),ids:[i,(i+1)%4]});
+  });
+  const h=hits.sort((a,b)=>a.d-b.d)[0];
+  return h.d<30*u?{type:'scan',ids:h.ids,last:p}:null;
+}
+function scanMove(p){
+  const dx=p.x-act.last.x,dy=p.y-act.last.y;act.last=p;
+  const next=quad.map((a,i)=>act.ids.includes(i)?{x:Math.max(0,Math.min(cv.width,a.x+dx)),y:Math.max(0,Math.min(cv.height,a.y+dy))}:a);
+  if(convex(next))quad=next;
+}
+function scanDraw(u){
+  ctx.beginPath();ctx.rect(0,0,cv.width,cv.height);
+  quad.forEach((a,i)=>ctx[i?'lineTo':'moveTo'](a.x,a.y));ctx.closePath();
+  ctx.fillStyle='rgba(0,0,0,.45)';ctx.fill('evenodd');
+  ctx.beginPath();quad.forEach((a,i)=>ctx[i?'lineTo':'moveTo'](a.x,a.y));ctx.closePath();ctx.stroke();
+  ctx.fillStyle='#ff8c00';
+  quad.forEach((a,i)=>{
+    const m=qmid(a,quad[(i+1)%4]);
+    ctx.beginPath();ctx.arc(a.x,a.y,10*u,0,7);ctx.fill();
+    ctx.beginPath();ctx.arc(m.x,m.y,7*u,0,7);ctx.fill();
+  });
+}
+// Straighten the selected area into a flat rectangle (perspective correction).
+function warp(src,pt){
+  const [a,b,c,d]=pt,len=(p,q)=>Math.hypot(p.x-q.x,p.y-q.y);
+  let W=Math.max(len(a,b),len(d,c)),H=Math.max(len(a,d),len(b,c));
+  const k=Math.min(1,2000/Math.max(W,H));W=Math.round(W*k);H=Math.round(H*k);
+  const sw=src.width,sh=src.height,sc=document.createElement('canvas');sc.width=sw;sc.height=sh;
+  const sg=sc.getContext('2d');sg.drawImage(src,0,0);
+  const S=sg.getImageData(0,0,sw,sh).data;
+  const out=document.createElement('canvas');out.width=W;out.height=H;
+  const og=out.getContext('2d'),im=og.createImageData(W,H),D=im.data;
+  const dx1=b.x-c.x,dx2=d.x-c.x,dx3=a.x-b.x+c.x-d.x,dy1=b.y-c.y,dy2=d.y-c.y,dy3=a.y-b.y+c.y-d.y;
+  const den=dx1*dy2-dx2*dy1,g=(dx3*dy2-dx2*dy3)/den,h=(dx1*dy3-dx3*dy1)/den;
+  const A=b.x-a.x+g*b.x,B=d.x-a.x+h*d.x,E=b.y-a.y+g*b.y,F=d.y-a.y+h*d.y;
+  for(let y=0,i=0;y<H;y++)for(let x=0;x<W;x++,i+=4){
+    const u=(x+.5)/W,v=(y+.5)/H,z=g*u+h*v+1;
+    const X=Math.max(0,Math.min(sw-1,(A*u+B*v+a.x)/z-.5)),Y=Math.max(0,Math.min(sh-1,(E*u+F*v+a.y)/z-.5));
+    const x0=X|0,y0=Y|0,x1=Math.min(sw-1,x0+1),y1=Math.min(sh-1,y0+1),fx=X-x0,fy=Y-y0;
+    const p=(y0*sw+x0)*4,q=(y0*sw+x1)*4,r=(y1*sw+x0)*4,t=(y1*sw+x1)*4;
+    for(let n=0;n<4;n++)D[i+n]=(S[p+n]*(1-fx)+S[q+n]*fx)*(1-fy)+(S[r+n]*(1-fx)+S[t+n]*fx)*fy;
+  }
+  og.putImageData(im,0,0);return out;
+}
+function scanApply(l){
+  const W=l.img.width,H=l.img.height;
+  const pt=quad.map(p=>{const q=local(l,p);return{x:q.x/l.s+W/2,y:q.y/l.s+H/2}});
+  const img=warp(l.img,pt);if(img.width<2||img.height<2)return;
+  const c=quad.reduce((s,p)=>({x:s.x+p.x/4,y:s.y+p.y/4}),{x:0,y:0});
+  l.orig=warp(l.orig,pt);l.img=img;l.r=0;l.x=c.x;l.y=c.y;
+}
+$('scan').onclick=scanStart;
+
+function endCrop(){quad=null;$('scan').className='';cropping=false;box=null;ratio=0;$('ratios').hidden=true;document.querySelectorAll('[data-r]').forEach(b=>b.className='');}
 let mode='',mark=0,job=0;
 function cropStart(){
+  quad=null;$('scan').className='';
   const l=$('ct').value==='image'&&photo();
   if(l){select(l);box={x:l.x-l.img.width*l.s/2,y:l.y-l.img.height*l.s/2,w:l.img.width*l.s,h:l.img.height*l.s}}
   else{$('ct').value='canvas';box={x:0,y:0,w:cv.width,h:cv.height}}
@@ -361,7 +434,8 @@ function open(m){
 function close(ok){
   if(!mode)return;const m=mode;mode='';
   if(m==='size'&&ok&&!applySize()){mode=m;return}
-  if(m==='crop'&&ok&&box){
+  if(m==='crop'&&ok&&quad&&photo()){snap();scanApply(photo())}
+  else if(m==='crop'&&ok&&box){
     if($('ct').value==='image'&&photo()){snap();clip(photo(),box)}
     else if(box.w>10&&box.h>10){snap();const b={x:Math.round(box.x),y:Math.round(box.y),w:Math.round(box.w),h:Math.round(box.h)};
       layers=layers.filter(l=>clip(l,b));layers.forEach(l=>{l.x-=b.x;l.y-=b.y});cv.width=b.w;cv.height=b.h;select(null)}
