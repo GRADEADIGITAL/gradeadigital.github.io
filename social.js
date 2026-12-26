@@ -1,11 +1,11 @@
 // Add your social media and website links below. Put each link inside " " and end with a comma.
 // Example:  "https://www.facebook.com/yourpage",
 const MY_SOCIAL = [
-  "",
-  "",
-  "",
-  "",
-  "",
+  "https://youtube.com/@IamAmalDas",   // YouTube
+  "https://facebook.com/iamamaldas",   // Facebook
+  "",                                  // Instagram
+  "",                                  // X
+  "https://ajkernews.in",              // Website
 ];
 
 (function () {
